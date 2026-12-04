@@ -1,0 +1,89 @@
+{
+  "name": "sportsapi",
+  "version": "1.0.0",
+  "description": "Official TypeScript/JavaScript SDK for SportsAPI: live scores, fixtures, standings, lineups and statistics for 20+ sports over REST and WebSocket.",
+  "license": "MIT",
+  "author": "SportsAPI <hello@sportsapi.app> (https://sportsapi.app)",
+  "type": "module",
+  "keywords": [
+    "sportsapi",
+    "sports",
+    "sports-data",
+    "api",
+    "sdk",
+    "client",
+    "typescript",
+    "livescores",
+    "live-scores",
+    "football",
+    "soccer",
+    "basketball",
+    "tennis",
+    "fixtures",
+    "standings",
+    "statistics",
+    "odds",
+    "websocket"
+  ],
+  "homepage": "https://sportsapi.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sportsapiapp/sportsapi-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sportsapiapp/sportsapi-js/issues"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@11.6.0",
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "build": "tsup",
+    "prepare": "tsup",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "prepublishOnly": "pnpm generate --check && pnpm typecheck && pnpm lint && pnpm build && pnpm test",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.14.0",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.1.2",
+    "ws": "^8.22.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

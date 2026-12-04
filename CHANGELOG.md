@@ -1,0 +1,18 @@
+# Changelog
+
+## 1.0.0 — 2026-12-04
+
+First release.
+
+- `SportsAPI` client with one typed method per REST operation of the API (contract 2026-12-04), each returning the
+  `{ data, meta }` envelope; `…Pages` iterators for paged operations (page numbers, or `meta.nextCursor` where the
+  API pages by cursor).
+- Errors by status: `BadRequestError`, `AuthenticationError`, `PaymentRequiredError` (with `upgradeUrl`),
+  `PermissionDeniedError`, `NotFoundError`, `RateLimitError`, `UnavailableError`, `ServerError`, `ConnectionError`,
+  `TimeoutError`; `retryAfter`, `rateLimit` and the raw `body` on each.
+- Retries for a 503 and a 429 `rate_limited` (honouring `Retry-After`), and for connection errors and timeouts on
+  GET; a timeout per attempt; `AbortSignal` per call; custom `fetch` and `WebSocket`; `onResponse` and
+  `lastRateLimit` for the `RateLimit-*` quota headers.
+- `client.stream()`: the WebSocket client for protocol 5 — tickets, replay with `lastSeq`, resync on a gap, merged
+  state per channel (fixtures, fixture, race, odds, tracking), reconnects with backoff, silent-connection detection,
+  `onReconnected` / `on('reconnected')`.

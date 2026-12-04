@@ -1,0 +1,4 @@
+# NOT a monorepo marker: pnpm 11's settings file, with no `packages:` key. Build-script approval
+# lives here since pnpm 11; esbuild (used by tsup and vitest) needs its postinstall.
+allowBuilds:
+  esbuild: true

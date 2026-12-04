@@ -5,7 +5,7 @@ WebSocket — from [SportsAPI](https://sportsapi.app). Zero runtime dependencies
 types, Node ≥ 22, Deno, Bun, browsers and edge runtimes.
 
 ```bash
-npm install sportsapi      # or: pnpm add sportsapi · yarn add sportsapi · bun add sportsapi
+npm install @sportsapiapp/sportsapi      # or: pnpm add @sportsapiapp/sportsapi · yarn add @sportsapiapp/sportsapi · bun add @sportsapiapp/sportsapi
 ```
 
 From source (GitHub; the package builds itself on install through its `prepare` script):
@@ -18,7 +18,7 @@ Get an API key at [sportsapi.app](https://sportsapi.app); the full API reference
 ## REST
 
 ```ts
-import { SportsAPI, NotFoundError } from 'sportsapi';
+import { SportsAPI, NotFoundError } from '@sportsapiapp/sportsapi';
 
 const client = new SportsAPI({ apiKey: process.env.SPORTSAPI_API_KEY });
 
@@ -60,7 +60,7 @@ const res = await client.fixtures.get(201331, { timeout: 5_000, maxRetries: 0, s
 them with `onResponse`:
 
 ```ts
-import { SportsAPI, rateLimitOf } from 'sportsapi';
+import { SportsAPI, rateLimitOf } from '@sportsapiapp/sportsapi';
 
 const metered = new SportsAPI({ onResponse: (res) => console.log(rateLimitOf(res.headers)?.remaining) });
 // or, after any call: metered.lastRateLimit
@@ -71,7 +71,7 @@ test double) and `WebSocket` the stream's socket constructor (the runtime's glob
 any WHATWG-style constructor, such as the `ws` package's, fits):
 
 ```ts
-import { SportsAPI } from 'sportsapi';
+import { SportsAPI } from '@sportsapiapp/sportsapi';
 
 const logged = new SportsAPI({
   fetch: (url, init) => {

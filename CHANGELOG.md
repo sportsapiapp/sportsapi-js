@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 — 2026-12-04
+
+- Published to npm as `@sportsapiapp/sportsapi` (npm refused the unscoped name `sportsapi`). Install with
+  `npm install @sportsapiapp/sportsapi` and import from `'@sportsapiapp/sportsapi'`. No code changes.
+
 ## 1.0.0 — 2026-12-04
 
 First release.

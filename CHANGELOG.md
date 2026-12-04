@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — 2026-12-04
+
+- The README is titled with the package's npm name, `@sportsapiapp/sportsapi`, and says that releases carry npm
+  provenance. This is the first release published by the release workflow with provenance. No code changes.
+
 ## 1.0.1 — 2026-12-04
 
 - Published to npm as `@sportsapiapp/sportsapi` (npm refused the unscoped name `sportsapi`). Install with

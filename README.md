@@ -1,4 +1,4 @@
-# sportsapi — the SportsAPI SDK for TypeScript and JavaScript
+# @sportsapiapp/sportsapi — the SportsAPI SDK for TypeScript and JavaScript
 
 Live scores, fixtures, standings, lineups, statistics and more for 20+ sports — REST and
 WebSocket — from [SportsAPI](https://sportsapi.app). Zero runtime dependencies, ESM + CJS with
@@ -7,6 +7,10 @@ types, Node ≥ 22, Deno, Bun, browsers and edge runtimes.
 ```bash
 npm install @sportsapiapp/sportsapi      # or: pnpm add @sportsapiapp/sportsapi · yarn add @sportsapiapp/sportsapi · bun add @sportsapiapp/sportsapi
 ```
+
+Each npm release is built and published by this repository's release workflow with
+[npm provenance](https://docs.npmjs.com/generating-provenance-statements), so the package page links
+the exact commit and build it came from.
 
 From source (GitHub; the package builds itself on install through its `prepare` script):
 `npm install github:sportsapiapp/sportsapi-js`. pnpm 10+ runs that build only when allowed: add the

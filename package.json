@@ -1,6 +1,6 @@
 {
   "name": "@sportsapiapp/sportsapi",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Official TypeScript/JavaScript SDK for SportsAPI: live scores, fixtures, standings, lineups and statistics for 20+ sports over REST and WebSocket.",
   "license": "MIT",
   "author": "SportsAPI <hello@sportsapi.app> (https://sportsapi.app)",

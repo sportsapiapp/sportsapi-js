@@ -205,7 +205,7 @@ export interface ScoreSide {
   errors: number | null;
 }
 
-/** The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true. Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt). */
+/** The match clock. Running clock (football, rugby, …): elapsed = periodOffsetSeconds + (now − periodStartedAt); minute = floor(elapsed / 60) + 1; past periodEndSeconds show periodEndSeconds / 60 + "+" + the extra minutes. Only while status.phase is inprogress. Stop clock (basketball, handball, ice hockey, …): playedSeconds as of playedAt, ticking only while `running` is true, from the later of playedAt and runningUpdatedAt (a restart carries no new reading). Set / map sports (tennis, table tennis, badminton, esports): only `periodStartedAt` (when the current set or map started), when the source sends it — often the whole clock is null. Every field is null when the source does not supply it for the sport, except where the rules fix the format (bandy: 2×45 → periodCount, periodLengthSeconds, periodOffsetSeconds and periodEndSeconds filled; since 2026-11-29); the whole clock is null when there is none and once the match is over. Lists other than /fixtures/{id} may carry fewer clock fields (the static ones such as periodLengthSeconds can be null there). When a new period starts, playedSeconds / playedAt can keep the previous period’s reading until the source sends its first reading of the new one (rugby: about 30 s, 2026-11-29): in that window count from periodStartedAt — elapsed = periodOffsetSeconds (or, when null, (period − 1) × periodLengthSeconds) + (now − periodStartedAt). */
 export interface Clock {
   /** When the current period’s clock started. */
   periodStartedAt: string | null;
@@ -217,13 +217,13 @@ export interface Clock {
   maxExtraSeconds: number | null;
   /** Added time announced for the period in play; null in a break. */
   injuryTimeMinutes: number | null;
-  /** Stop clock: seconds played, as of `playedAt`. */
+  /** Stop clock: seconds played, as of `playedAt`. While `running`: elapsed = playedSeconds + (now − the later of `playedAt` and `runningUpdatedAt`). */
   playedSeconds: number | null;
   /** When `playedSeconds` was read. */
   playedAt: string | null;
   /** Stop clock: whether the game clock is running. Served false when the source stopped updating a running clock: counting from its last reading would pass the end of the current period by more than max(2 min, a quarter of the period). */
   running: boolean | null;
-  /** When `running` was last updated. */
+  /** When `running` was last updated. A clock started after `playedAt` starts from `playedSeconds` at this time (the source sends no new reading when the clock restarts). */
   runningUpdatedAt: string | null;
   /** Stop clock: regulation length of one period. */
   periodLengthSeconds: number | null;
@@ -645,13 +645,13 @@ export interface FixturePatch {
     maxExtraSeconds?: number | null;
     /** Added time announced for the period in play; null in a break. */
     injuryTimeMinutes?: number | null;
-    /** Stop clock: seconds played, as of `playedAt`. */
+    /** Stop clock: seconds played, as of `playedAt`. While `running`: elapsed = playedSeconds + (now − the later of `playedAt` and `runningUpdatedAt`). */
     playedSeconds?: number | null;
     /** When `playedSeconds` was read. */
     playedAt?: string | null;
     /** Stop clock: whether the game clock is running. Served false when the source stopped updating a running clock: counting from its last reading would pass the end of the current period by more than max(2 min, a quarter of the period). */
     running?: boolean | null;
-    /** When `running` was last updated. */
+    /** When `running` was last updated. A clock started after `playedAt` starts from `playedSeconds` at this time (the source sends no new reading when the clock restarts). */
     runningUpdatedAt?: string | null;
     /** Stop clock: regulation length of one period. */
     periodLengthSeconds?: number | null;
@@ -776,6 +776,8 @@ export interface LiveWireEvent {
   home: LiveWireTeam | null;
   /** Away side; null while not decided. */
   away: LiveWireTeam | null;
+  /** true on a `score` moment where a side’s score went DOWN against the fixture’s previous moment: the source took a score back (a disallowed goal, a corrected point). Show it as a correction, not as a score by `side`. false on every other moment and on moments recorded before 2026-12-07. */
+  correction: boolean;
 }
 
 /** Playing position, per sport (the source’s letter code is in `positionCode`). */
@@ -2138,7 +2140,7 @@ export type RosterStatus = "active" | "twoWayContract" | "injuredReserve" | "oth
 export type PrimaryPosition = "pointGuard" | "shootingGuard" | "smallForward" | "powerForward" | "center" | "other";
 
 /** How a current injury affects selection. */
-export type InjuryStatus = "out" | "outForSeason" | "injuredReserve" | "dayToDay" | "doubtful" | "other";
+export type InjuryStatus = "out" | "outForSeason" | "injuredReserve" | "dayToDay" | "doubtful" | "questionable" | "other";
 
 /** A player’s current injury. */
 export interface Injury {
@@ -2662,7 +2664,7 @@ export type StandingsScoreUnit = "goals" | "points" | "runs" | "sets" | "maps" |
 export interface StandingsGroup {
   /** Table name, e.g. "Eastern Conference", "Group A", "NHL". */
   name: string | null;
-  /** True for the table /standings returns by default — exactly one per season: the overall table when there is one, else the largest (the first group of a group stage). */
+  /** True for the table /standings returns by default — exactly one per season: the overall table when there is one, else the source’s first table (the first group of a group stage, the first conference). */
   primary: boolean;
   /** True when the table holds every team of the season (a league table); false for a conference, a division or one group of a group stage. */
   overall: boolean;
@@ -3454,7 +3456,7 @@ export interface SeriesRaceResult {
   competitorId: number;
   /** Finishing place; null when out (see `state`). */
   position: number | null;
-  /** Championship points scored in the race; null for none. */
+  /** Championship points scored in the race: 0 for a competitor the source lists without points in a race that awards them (since 2026-12-07); null when the race has no points at all. */
   points: number | null;
   /** Behind the winner at the flag, in milliseconds; null for the winner, a lapped car or one out. */
   gapMs: number | null;
@@ -4723,7 +4725,7 @@ export interface RaceResult {
   laps: number | null;
   /** Laps behind the winner (lapped cars); null when on the lead lap. */
   lapsBehind: number | null;
-  /** Laps led. */
+  /** Laps led. 0 for a row the source lists without a count in a table that reports them (since 2026-12-07); null where the table reports none. */
   lapsLed: number | null;
   /** Pit stops. 0 for a starter the source lists without a count in a table that reports them (since 2026-12-06); null where the table reports none, and for a non-starter. */
   pitStops: number | null;
@@ -4741,9 +4743,9 @@ export interface RaceResult {
   fastestLap: boolean | null;
   /** NASCAR: laps on which the driver set the fastest time of that lap (the winner of a 267-lap race: 41). Null for series that mark one fastest lap of the session (`fastestLap`). Since 2026-11-19. */
   fastestLaps: number | null;
-  /** Championship points scored here. */
+  /** Championship points scored here. 0 for a row the source lists without points in a table that awards them (since 2026-12-07); null where the table has no points at all. */
   points: number | null;
-  /** NASCAR: the stage and bonus points within `points`, as the source lists them; null elsewhere. Since 2026-11-19. */
+  /** NASCAR: the stage and bonus points within `points`, as the source lists them (0 for a row without them in a table that reports them, since 2026-12-07); null elsewhere. Since 2026-11-19. */
   bonusPoints: number | null;
   /** Tyre stints in order (Formula 1 races; empty otherwise). */
   tyreStints: TyreStint[];

@@ -485,6 +485,8 @@ export class Stream implements AsyncIterable<WsFrame> {
       case 'trackedEvent':
       case 'timelineEvent':
       case 'trackingStatus':
+      case 'scoutSpots':
+      case 'rallyEvent':
         if (state.kind === 'tracking' && state.tracking) state.tracking = mergeTracking(state.tracking, frame);
         break;
       default:

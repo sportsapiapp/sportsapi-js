@@ -56,15 +56,21 @@ interface TrackingLike<B, E extends { key: string }, L extends { key: string }> 
   events: E[];
   /** Absent in a snapshot from a server before 2026-11-13. */
   timeline?: L[];
+  /** Ice hockey's newest scout spot set (since 2026-12-12); absent from an older server. */
+  spots?: unknown;
+  /** Table tennis's newest rally events (since 2026-12-12); absent from an older server. */
+  rally?: { key: string }[];
 }
 
 /** A `tracking:{id}` frame as `mergeTracking` reads it (the generated `WsBall` / `WsTrackedEvent` / `WsTimelineEvent` /
- * `WsTrackingStatus`). */
-type TrackingFrame<B, E, L> =
+ * `WsTrackingStatus` / `WsScoutSpots`). */
+type TrackingFrame<B, E, L, T extends { spots?: unknown; rally?: { key: string }[] }> =
   | { type: 'ball'; frame: B }
   | { type: 'trackedEvent'; event: E }
   | { type: 'timelineEvent'; op: 'upsert' | 'remove'; key: string; event: L | null }
-  | { type: 'trackingStatus'; final: boolean; complete: boolean };
+  | { type: 'trackingStatus'; final: boolean; complete: boolean }
+  | { type: 'scoutSpots'; spots: NonNullable<T['spots']> }
+  | { type: 'rallyEvent'; op: 'upsert' | 'remove'; key: string; event: NonNullable<T['rally']>[number] | null };
 
 /** `list` with `item` in place of the one with its key, or appended. */
 function upsertByKey<T extends { key: string }>(list: readonly T[], item: T): T[] {
@@ -80,7 +86,8 @@ function upsertByKey<T extends { key: string }>(list: readonly T[], item: T): T[
  * not modified. `ball` appends its frame to `ball`; `trackedEvent` replaces the held event with the same `key` (in place)
  * or is appended; `timelineEvent` (since 2026-11-13) does the same in `timeline` for `op: 'upsert'` and drops the
  * event with that `key` for `op: 'remove'`; `trackingStatus` sets `tracking.final` / `tracking.complete` (nothing while
- * `tracking` is null).
+ * `tracking` is null); `scoutSpots` (since 2026-12-12, ice hockey) replaces `spots`; `rallyEvent` (since 2026-12-12,
+ * table tennis) upserts or drops by key in `rally` like `timelineEvent` (a snapshot without `rally` starts an empty one).
  */
 // L (the timeline event) comes last with a default, so `mergeTracking<Ball, Event, Snapshot>` written before 2026-11-13
 // still compiles.
@@ -89,7 +96,7 @@ export function mergeTracking<
   E extends { key: string },
   T extends TrackingLike<B, E, L>,
   L extends { key: string } = NonNullable<T['timeline']>[number],
->(held: T, frame: TrackingFrame<NoInfer<B>, E, L>): T {
+>(held: T, frame: TrackingFrame<NoInfer<B>, E, L, T>): T {
   switch (frame.type) {
     case 'ball':
       return { ...held, ball: [...held.ball, frame.frame] };
@@ -102,5 +109,12 @@ export function mergeTracking<
     }
     case 'trackingStatus':
       return held.tracking === null ? held : { ...held, tracking: { ...held.tracking, final: frame.final, complete: frame.complete } };
+    case 'scoutSpots':
+      return { ...held, spots: frame.spots };
+    case 'rallyEvent': {
+      const rally = held.rally ?? [];
+      if (frame.op === 'remove') return { ...held, rally: rally.filter((e) => e.key !== frame.key) };
+      return frame.event === null ? held : { ...held, rally: upsertByKey(rally, frame.event) };
+    }
   }
 }

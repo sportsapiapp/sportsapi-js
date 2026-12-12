@@ -161,6 +161,7 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 | `client.fixtures.list(params)` + `listPages` | `GET /v2/fixtures` |
 | `client.fixtures.summary(params)` + `summaryPages` | `GET /v2/fixtures/summary` |
 | `client.fixtures.trending(params)` | `GET /v2/fixtures/trending` |
+| `client.fixtures.changed(params)` | `GET /v2/fixtures/changed` |
 | `client.fixtures.counts(params)` | `GET /v2/fixtures/counts` |
 | `client.fixtures.get(id)` | `GET /v2/fixtures/{id}` |
 | `client.fixtures.lineups(id)` | `GET /v2/fixtures/{id}/lineups` |
@@ -206,6 +207,8 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 | `client.odds.list(params)` | `GET /v2/odds` |
 | `client.tracking.get(id)` | `GET /v2/fixtures/{id}/tracking` |
 | `client.tracking.ball(id, params)` | `GET /v2/fixtures/{id}/tracking/ball` |
+| `client.tracking.spots(id, params)` | `GET /v2/fixtures/{id}/tracking/spots` |
+| `client.tracking.rally(id, params)` | `GET /v2/fixtures/{id}/tracking/rally` |
 | `client.tracking.events(id, params)` + `eventsPages` | `GET /v2/fixtures/{id}/tracking/events` |
 | `client.tracking.timeline(id)` | `GET /v2/fixtures/{id}/tracking/timeline` |
 | `client.teams.get(id)` | `GET /v2/teams/{id}` |
@@ -236,6 +239,7 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 | `client.teams.recentLeagues(id)` | `GET /v2/teams/{id}/recent-leagues` |
 | `client.teams.careerStatistics(id)` | `GET /v2/teams/{id}/career-statistics` |
 | `client.players.shotChart(id, params)` | `GET /v2/players/{id}/shot-chart` |
+| `client.players.pitches(id, params)` | `GET /v2/players/{id}/pitches` |
 | `client.players.get(id)` | `GET /v2/players/{id}` |
 | `client.players.transfers(id)` | `GET /v2/players/{id}/transfers` |
 | `client.players.seasons(id)` | `GET /v2/players/{id}/seasons` |

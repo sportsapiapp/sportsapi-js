@@ -64,6 +64,23 @@ describe('mergeTracking', () => {
     expect(mergeTracking(empty, { type: 'trackingStatus', final: true, complete: false })).toBe(empty);
   });
 
+  it('scoutSpots (2026-12-12, ice hockey): replaces the held set', () => {
+    const set = { at: '2026-12-11T11:46:26.000Z', spots: [{ x: 85, y: 27, side: 'away' as const }] };
+    const withSpots: typeof held & { spots: typeof set | null } = { ...held, spots: null };
+    const merged = mergeTracking(withSpots, { type: 'scoutSpots', spots: set });
+    expect(merged.spots).toEqual(set);
+  });
+
+  it('rallyEvent (2026-12-13, table tennis): upsert by key in place or appended, remove by key; no rally held starts one', () => {
+    const bounce = { key: 'r1', at: '2026-12-11T13:57:22.042Z', type: 'bounce' as const };
+    const withRally: typeof held & { rally?: { key: string; at: string; type: string }[] } = { ...held };
+    const started = mergeTracking(withRally, { type: 'rallyEvent', op: 'upsert', key: 'r1', event: bounce });
+    expect(started.rally).toEqual([bounce]);
+    const revised = mergeTracking(started, { type: 'rallyEvent', op: 'upsert', key: 'r1', event: { ...bounce, type: 'net' } });
+    expect(revised.rally).toEqual([{ ...bounce, type: 'net' }]);
+    expect(mergeTracking(revised, { type: 'rallyEvent', op: 'remove', key: 'r1', event: null }).rally).toEqual([]);
+  });
+
   it('timelineEvent (2026-11-13): upsert by key in place or appended, remove by key', () => {
     const withTimeline = { ...held, timeline: [{ key: 't1', type: 'dartThrow' }, { key: 't2', type: 'visit' }] };
     const revised = mergeTracking(withTimeline, { type: 'timelineEvent', op: 'upsert', key: 't1', event: { key: 't1', type: 'checkout' } });

@@ -175,14 +175,52 @@ describe('stream', () => {
     stream.close();
   });
 
+  it('hands a games frame (esports, 2026-12-12) to on(games), counts its seq and leaves the held fixture as it is', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['fixture:7']);
+    const games: unknown[] = [];
+    stream.on('games', (f) => games.push(f.games));
+    await until(() => received[0]?.length === 1);
+    send(0, { type: 'snapshot', channel: 'fixture:7', seq: 10, ts: 1, data: fixture(7) });
+    const list = [{ id: 1, number: 1, status: 'finished', home: { score: 10, periods: { period1: 7, period2: 3 } }, away: { score: 13, periods: { period1: 5, period2: 8 } }, homeStartingSide: 'ct' }];
+    send(0, { type: 'games', channel: 'fixture:7', seq: 11, ts: 1, id: 7, sport: 'esports', games: list });
+    send(0, { type: 'delta', channel: 'fixture:7', seq: 12, ts: 1, id: 7, sport: 'esports', changes: { homeScore: { current: 1 } } });
+    await until(() => stream.fixture('fixture:7')?.homeScore.current === 1);
+    expect(games).toEqual([list]);
+    // No seq gap: nothing but the subscribe was sent.
+    expect(received[0]).toHaveLength(1);
+    stream.close();
+  });
+
   it('reconnects with a fresh ticket and the last seq after the server drops the connection', async () => {
+    const errors: unknown[] = [];
     const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['livescores']);
+    stream.on('error', (e) => errors.push(e));
     await until(() => received[0]?.length === 1);
     send(0, { type: 'snapshot', channel: 'livescores', seq: 500, ts: 1, data: [] });
     await until(() => stream.seqs.get('livescores') === 500);
     sockets[0]!.close(1001, 'going away');
     await until(() => received[1]?.length === 1, 5000);
+    expect(errors).toEqual([]);
     expect(received[1]![0]).toEqual({ type: 'subscribe', channel: 'livescores', lastSeq: 500 });
+    expect(tickets).toBe(2);
+    stream.close();
+  });
+
+  it('reconnects with the last seq after the connection is cut without a close frame (1006)', async () => {
+    const closes: { code: number; reason: string }[] = [];
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['livescores']);
+    const errors: unknown[] = [];
+    stream.on('close', (c) => closes.push(c));
+    stream.on('error', (e) => errors.push(e));
+    await until(() => received[0]?.length === 1);
+    send(0, { type: 'snapshot', channel: 'livescores', seq: 42, ts: 1, data: [] });
+    await until(() => stream.seqs.get('livescores') === 42);
+    sockets[0]!.terminate();
+    await until(() => received[1]?.length === 1, 5000);
+    expect(closes[0]?.code).toBe(1006);
+    // A drop is a quiet reconnect: the app hears `close` / `reconnected`, never `error` (Cloudflare cuts, 2026-12-10).
+    expect(errors).toEqual([]);
+    expect(received[1]![0]).toEqual({ type: 'subscribe', channel: 'livescores', lastSeq: 42 });
     expect(tickets).toBe(2);
     stream.close();
   });

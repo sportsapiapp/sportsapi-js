@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0 — 2026-12-12
+
+Regenerated from the API contract of 2026-12-12.
+
+- New operations: `GET /v2/fixtures/changed`, `GET /v2/fixtures/{id}/tracking/spots`, `GET /v2/fixtures/{id}/tracking/rally`, `GET /v2/players/{id}/pitches`.
+- New field `meta.media` in the response of 168 operations.
+- New fields: `ScoreSide.unplayedPeriods`, `MatchFormat.gameAdvantage`, `MatchFormat.periodScores`, `Fixture.updatedAt`, `Fixture.scheduledEndTime`, `Fixture.homePlaceholder`, `Fixture.awayPlaceholder`, `ScoreSidePatch.unplayedPeriods`, `MissingPlayer.injuryStatus`, `WeatherObservation.precipitationMm`, `FixtureSummary.homePlaceholder`, `FixtureSummary.awayPlaceholder`, `StandingsRow.expectedGoals`, `StandingsRow.expectedGoalsAgainst`, `SearchFixture.homePlaceholder`, `SearchFixture.awayPlaceholder`, `PlayerFixture.updatedAt`, `PlayerFixture.scheduledEndTime`, `PlayerFixture.homePlaceholder`, `PlayerFixture.awayPlaceholder`, `PlayerStatRanking.perSetRank`, `Circuit.trackType`, `Circuit.banking`, `Circuit.frontstretchMeters`, `Circuit.backstretchMeters`, `RaceSessionPart.winner`, `RaceSessionStats.distanceCompletedMeters`, `RaceSession.rallyDay`, `RaceSession.raceFormat`, `RaceSummary.hasTeamResults`, `Race.hasTeamResults`, `TeamRanking.year`, `TrackingSummary.scoutSpots`, `TrackingSummary.rallyEvents`, `BallFrame.side`, `TrackedEvent.fault`, `TimelineEvent.playerId`, `TimelineEvent.freeThrow`, `TimelineEvent.basketball`, `TrackingSnapshot.spots`, `TrackingSnapshot.rally`.
+- New types: `IncidentDetail: values fourPoints`, `BuildUpAction: values cornerKick`, `InjuryStatus: values physicallyUnableToPerform`, `EsportsPeriodScores`, `EsportsStartingSide`, `MotorsportDriverRef`, `OvalTrackType`, `Weekday`, `RaceFormat`, `SeasonPitch`, `SeasonPitches`, `ScoutSpot`, `ScoutSpots`, `RallyBall`, `RallyPlayer`, `RallyEventType`, `RallyEvent`, `TennisFault`, `TimelineFreeThrow`, `BasketballRebound`, `BasketballReviewOutcome`, `TimelineBasketball`, `WsGames`, `WsScoutSpots`, `RallyOp`, `WsRallyEvent`.
+- **Changed:** field EsportsGame.homeStartingSide: type changed; field MotorsportInfo.drivers: type changed.
+- Documentation of 14 types and operations updated.
+
+**Breaking** (compile-time, for typed code):
+- `EsportsGame.homeStartingSide` is now `EsportsStartingSide | null` (was `CsSide | null`): besides `ct` and `t` it can be `radiant` or `dire` (a Dota 2 game's side). Migration: handle the two new values (or a default branch) wherever you switch on it, and type variables that hold it as `EsportsStartingSide`.
+- `MotorsportInfo.drivers` is now `MotorsportDriverRef[]` (was `TeamRef[]`); `MotorsportDriverRef` is `TeamRef` plus `racingNumber: number | null`. Migration: code that only reads the array needs nothing; annotate variables or parameters that hold it as `MotorsportDriverRef[]`.
+
 ## 1.3.0 — 2026-12-09
 
 Regenerated from the API contract of 2026-12-09.

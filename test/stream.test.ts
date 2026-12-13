@@ -191,6 +191,21 @@ describe('stream', () => {
     stream.close();
   });
 
+  it('skips a frame type it does not know (an additive frame, e.g. pointByPoint for an older SDK): no error, its seq counted, the fixture as it is', async () => {
+    const errors: unknown[] = [];
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['fixture:7']);
+    stream.on('error', (e) => errors.push(e));
+    await until(() => received[0]?.length === 1);
+    send(0, { type: 'snapshot', channel: 'fixture:7', seq: 10, ts: 1, data: fixture(7) });
+    send(0, { type: 'someFutureFrame', channel: 'fixture:7', seq: 11, ts: 1, id: 7, sport: 'tennis', anything: { nested: [1, 2] } });
+    send(0, { type: 'delta', channel: 'fixture:7', seq: 12, ts: 1, id: 7, sport: 'tennis', changes: { homeScore: { current: 1 } } });
+    await until(() => stream.fixture('fixture:7')?.homeScore.current === 1);
+    expect(errors).toEqual([]);
+    // No seq gap: nothing but the subscribe was sent.
+    expect(received[0]).toHaveLength(1);
+    stream.close();
+  });
+
   it('reconnects with a fresh ticket and the last seq after the server drops the connection', async () => {
     const errors: unknown[] = [];
     const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['livescores']);

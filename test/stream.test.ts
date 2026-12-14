@@ -80,6 +80,20 @@ describe('stream', () => {
     await stream.done;
   });
 
+  it('drops a fixture the source deleted on its `removed` frame, from a list and from its fixture channel (2026-12-14)', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['livescores', 'fixture:2']);
+    await until(() => received[0]?.length === 2);
+    send(0, { type: 'snapshot', channel: 'livescores', seq: 10, ts: 1, data: [fixture(1), fixture(2)] });
+    send(0, { type: 'snapshot', channel: 'fixture:2', seq: 5, ts: 1, data: fixture(2) });
+    send(0, { type: 'removed', channel: 'livescores', seq: 11, ts: 1, id: 2, sport: 'football', reason: 'source_removed' });
+    send(0, { type: 'removed', channel: 'fixture:2', seq: 6, ts: 1, id: 2, sport: 'football', reason: 'source_removed' });
+    await until(() => stream.seqs.get('fixture:2') === 6);
+    expect(stream.fixtures('livescores').map((f) => f.id)).toEqual([1]);
+    expect(stream.fixture('fixture:2')).toBeNull();
+    expect(received[0]).toHaveLength(2); // in sequence: no resync
+    stream.close();
+  });
+
   it('keeps a team:{id} channel as a fixture list, like league:{id} (2026-11-04)', async () => {
     const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['team:42']);
     await until(() => received[0]?.length === 1);

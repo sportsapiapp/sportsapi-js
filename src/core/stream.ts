@@ -458,6 +458,11 @@ export class Stream implements AsyncIterable<WsFrame> {
       case 'fixture':
         if (state.kind === 'fixtures') state.fixtures.set(frame.id, frame.data);
         break;
+      case 'removed':
+        // The source deleted the fixture (since 2026-12-14): it leaves the set; a fixture channel holds nothing.
+        if (state.kind === 'fixtures') state.fixtures.delete(frame.id);
+        else if (state.kind === 'fixture') state.fixture = null;
+        break;
       case 'delta':
         if (state.kind === 'fixtures') {
           const held = state.fixtures.get(frame.id);

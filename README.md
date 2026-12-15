@@ -322,6 +322,7 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 | `client.series.races(id, params)` | `GET /v2/series/{id}/races` |
 | `client.series.raceStandings(id, params)` | `GET /v2/series/{id}/standings/races` |
 | `client.series.standings(id, params)` | `GET /v2/series/{id}/standings` |
+| `client.series.odds(id, params)` | `GET /v2/series/{id}/odds` |
 | `client.exports.list()` | `GET /v2/exports` |
 | `client.exports.create(params)` | `POST /v2/exports` |
 | `client.exports.get(id)` | `GET /v2/exports/{id}` |

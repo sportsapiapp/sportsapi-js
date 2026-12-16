@@ -123,6 +123,36 @@ describe('stream', () => {
     stream.close();
   });
 
+  it('keeps the scoutScores and scoutScore:{id} channels as one entry per fixture, replaced by each scoutScore frame (2026-12-16)', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['scoutScores', 'scoutScore:7']);
+    await until(() => received[0]?.length === 2);
+    const score = (point: string) => ({ home: { current: 0, period: 3, point }, away: { current: 0, period: 2, point: '40' }, period: 'period1', serving: 'home', at: '2026-12-15T19:40:09.232Z' });
+    // The state: `subscribed` gives the seq, a seq-less `scoutSnapshot` the values (2026-12-16).
+    send(0, { type: 'subscribed', channel: 'scoutScores', seq: 3, ts: 1, replayed: 0 });
+    send(0, { type: 'scoutSnapshot', channel: 'scoutScores', ts: 1, data: [{ id: 7, sport: 'tennis', scoutScore: score('30') }, { id: 8, sport: 'tennis', scoutScore: score('0') }] });
+    send(0, { type: 'subscribed', channel: 'scoutScore:7', seq: 9, ts: 1, replayed: 0 });
+    send(0, { type: 'scoutSnapshot', channel: 'scoutScore:7', ts: 1, data: { id: 7, sport: 'tennis', scoutScore: score('30') } });
+    send(0, { type: 'scoutScore', channel: 'scoutScores', seq: 4, ts: 2, id: 7, sport: 'tennis', scoutScore: score('40') });
+    send(0, { type: 'scoutScore', channel: 'scoutScores', seq: 5, ts: 3, id: 8, sport: 'tennis', scoutScore: null });
+    send(0, { type: 'scoutScore', channel: 'scoutScore:7', seq: 10, ts: 2, id: 7, sport: 'tennis', scoutScore: score('40') });
+    await until(() => stream.seqs.get('scoutScores') === 5 && stream.seqs.get('scoutScore:7') === 10);
+    expect(stream.scoutScores().map((e) => [e.id, e.scoutScore.home.point])).toEqual([[7, '40']]);
+    expect(stream.scoutScores('scoutScore:7').map((e) => e.scoutScore.home.point)).toEqual(['40']);
+    expect(stream.fixtures('scoutScores')).toEqual([]);
+    // Its own seq: no resync asked.
+    expect(received[0]!.some((f) => f.type === 'resync')).toBe(false);
+    // A gap: one resync, answered by subscribed + scoutSnapshot, after which the frames count on without another.
+    send(0, { type: 'scoutScore', channel: 'scoutScores', seq: 8, ts: 4, id: 7, sport: 'tennis', scoutScore: score('A') });
+    await until(() => received[0]!.filter((f) => f.type === 'resync').length === 1);
+    send(0, { type: 'subscribed', channel: 'scoutScores', seq: 8, ts: 5, replayed: 0 });
+    send(0, { type: 'scoutSnapshot', channel: 'scoutScores', ts: 5, data: [{ id: 9, sport: 'tennis', scoutScore: score('15') }] });
+    send(0, { type: 'scoutScore', channel: 'scoutScores', seq: 9, ts: 6, id: 9, sport: 'tennis', scoutScore: score('30') });
+    await until(() => stream.seqs.get('scoutScores') === 9);
+    expect(stream.scoutScores().map((e) => [e.id, e.scoutScore.home.point])).toEqual([[9, '30']]);
+    expect(received[0]!.filter((f) => f.type === 'resync')).toEqual([{ type: 'resync', channel: 'scoutScores' }]);
+    stream.close();
+  });
+
   it('keeps a race:{id} channel: race, raceSessions and raceResults frames each replace their part (protocol 5)', async () => {
     const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['race:5']);
     await until(() => received[0]?.length === 1);

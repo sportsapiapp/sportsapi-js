@@ -1,7 +1,7 @@
 import { SportsAPIError } from './errors.js';
 import type { WebSocketConstructor, WebSocketLike } from './client.js';
 import { mergeOdds, mergePatch, mergeTracking } from './merge.js';
-import type { Fixture, Odds, RaceSnapshot, TrackingSnapshot, WsFrame } from '../generated/types.js';
+import type { Fixture, Odds, RaceSnapshot, ScoutScoreEntry, TrackingSnapshot, WsFrame } from '../generated/types.js';
 
 /** The WebSocket protocol version this client speaks; a `welcome` naming another ends the stream. */
 export const PROTOCOL_VERSION = 5;
@@ -68,13 +68,15 @@ export type ChannelState =
   | { kind: 'fixture'; fixture: Fixture | null }
   | { kind: 'race'; race: RaceSnapshot | null }
   | { kind: 'odds'; odds: Odds | null }
-  | { kind: 'tracking'; tracking: TrackingSnapshot | null };
+  | { kind: 'tracking'; tracking: TrackingSnapshot | null }
+  | { kind: 'scout'; scores: Map<number, ScoutScoreEntry> };
 
 function emptyState(channel: string): ChannelState {
   if (channel.startsWith('fixture:')) return { kind: 'fixture', fixture: null };
   if (channel.startsWith('race:')) return { kind: 'race', race: null };
   if (channel.startsWith('odds:')) return { kind: 'odds', odds: null };
   if (channel.startsWith('tracking:')) return { kind: 'tracking', tracking: null };
+  if (channel === 'scoutScores' || channel.startsWith('scoutScore:')) return { kind: 'scout', scores: new Map() };
   return { kind: 'fixtures', fixtures: new Map() };
 }
 
@@ -211,6 +213,16 @@ export class Stream implements AsyncIterable<WsFrame> {
   tracking(channel: string): TrackingSnapshot | null {
     const s = this.#state.get(channel);
     return s?.kind === 'tracking' ? s.tracking : null;
+  }
+
+  /**
+   * The scout scores of a `scoutScores` or `scoutScore:{id}` channel (Enterprise; since 2026-12-16): the fastest available
+   * score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain
+   * authoritative. One entry per in-play fixture that has one, replaced by each `scoutScore` frame.
+   */
+  scoutScores(channel = 'scoutScores'): ScoutScoreEntry[] {
+    const s = this.#state.get(channel);
+    return s?.kind === 'scout' ? [...s.scores.values()] : [];
   }
 
   /** The last seq held per channel. */
@@ -451,7 +463,7 @@ export class Stream implements AsyncIterable<WsFrame> {
           state.odds = frame.data as Odds | null;
         } else if (state.kind === 'tracking') {
           state.tracking = frame.data as TrackingSnapshot | null;
-        } else {
+        } else if (state.kind !== 'scout') {
           state.race = frame.data as RaceSnapshot | null;
         }
         break;
@@ -493,6 +505,19 @@ export class Stream implements AsyncIterable<WsFrame> {
       case 'scoutSpots':
       case 'rallyEvent':
         if (state.kind === 'tracking' && state.tracking) state.tracking = mergeTracking(state.tracking, frame);
+        break;
+      case 'scoutSnapshot':
+        // The scout channels' state (no seq: the `subscribed` frame just before it gave it).
+        if (state.kind === 'scout') {
+          const entries = Array.isArray(frame.data) ? frame.data : frame.data ? [frame.data] : [];
+          state.scores = new Map(entries.map((e) => [e.id, e]));
+        }
+        break;
+      case 'scoutScore':
+        if (state.kind === 'scout') {
+          if (frame.scoutScore === null) state.scores.delete(frame.id);
+          else state.scores.set(frame.id, { id: frame.id, sport: frame.sport, scoutScore: frame.scoutScore });
+        }
         break;
       default:
         break;

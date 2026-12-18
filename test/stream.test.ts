@@ -94,6 +94,39 @@ describe('stream', () => {
     stream.close();
   });
 
+  it('rebuilds a removed fixture on its `restored` frame: a fixture channel resyncs, a list waits for its fixture frame (2026-12-16)', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['livescores', 'fixture:2']);
+    await until(() => received[0]?.length === 2);
+    send(0, { type: 'snapshot', channel: 'livescores', seq: 10, ts: 1, data: [fixture(1), fixture(2)] });
+    send(0, { type: 'snapshot', channel: 'fixture:2', seq: 5, ts: 1, data: fixture(2) });
+    send(0, { type: 'removed', channel: 'livescores', seq: 11, ts: 1, id: 2, sport: 'football', reason: 'source_removed' });
+    send(0, { type: 'removed', channel: 'fixture:2', seq: 6, ts: 1, id: 2, sport: 'football', reason: 'source_removed' });
+    send(0, { type: 'restored', channel: 'livescores', seq: 12, ts: 1, id: 2, sport: 'football' });
+    send(0, { type: 'restored', channel: 'fixture:2', seq: 7, ts: 1, id: 2, sport: 'football' });
+    await until(() => received[0]?.length === 3);
+    expect(received[0]![2]).toEqual({ type: 'resync', channel: 'fixture:2' });
+    send(0, { type: 'snapshot', channel: 'fixture:2', seq: 8, ts: 1, data: fixture(2) });
+    send(0, { type: 'fixture', channel: 'livescores', seq: 13, ts: 1, id: 2, sport: 'football', data: fixture(2) });
+    await until(() => stream.seqs.get('livescores') === 13 && stream.seqs.get('fixture:2') === 8);
+    expect(stream.fixture('fixture:2')?.id).toBe(2);
+    expect(stream.fixtures('livescores').map((f) => f.id).sort()).toEqual([1, 2]);
+    expect(received[0]).toHaveLength(3); // only the fixture channel's resync
+    stream.close();
+  });
+
+  it('a restored frame that also opens a seq gap sends one resync, not two', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['fixture:2']);
+    await until(() => received[0]?.length === 1);
+    send(0, { type: 'snapshot', channel: 'fixture:2', seq: 5, ts: 1, data: fixture(2) });
+    send(0, { type: 'removed', channel: 'fixture:2', seq: 6, ts: 1, id: 2, sport: 'football', reason: 'source_removed' });
+    send(0, { type: 'restored', channel: 'fixture:2', seq: 9, ts: 1, id: 2, sport: 'football' });
+    send(0, { type: 'ping', ts: 1 });
+    await until(() => stream.seqs.get('fixture:2') === 9 && (received[0]?.length ?? 0) >= 2);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(received[0]!.filter((f) => f.type === 'resync')).toEqual([{ type: 'resync', channel: 'fixture:2' }]);
+    stream.close();
+  });
+
   it('keeps a team:{id} channel as a fixture list, like league:{id} (2026-11-04)', async () => {
     const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['team:42']);
     await until(() => received[0]?.length === 1);

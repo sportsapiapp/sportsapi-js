@@ -445,10 +445,14 @@ export class Stream implements AsyncIterable<WsFrame> {
   #apply(frame: WsFrame): void {
     const channel = 'channel' in frame && typeof frame.channel === 'string' ? frame.channel : undefined;
     if (channel === undefined || !this.#channels.has(channel)) return;
+    let resyncSent = false;
     if ('seq' in frame && typeof frame.seq === 'number') {
       const last = this.#seq.get(channel);
       const fresh = frame.type === 'snapshot' || frame.type === 'subscribed';
-      if (!fresh && last !== undefined && frame.seq !== last + 1) this.#send({ type: 'resync', channel });
+      if (!fresh && last !== undefined && frame.seq !== last + 1) {
+        this.#send({ type: 'resync', channel });
+        resyncSent = true;
+      }
       this.#seq.set(channel, frame.seq);
     }
     const state = this.#state.get(channel);
@@ -474,6 +478,12 @@ export class Stream implements AsyncIterable<WsFrame> {
         // The source deleted the fixture (since 2026-12-14): it leaves the set; a fixture channel holds nothing.
         if (state.kind === 'fixtures') state.fixtures.delete(frame.id);
         else if (state.kind === 'fixture') state.fixture = null;
+        break;
+      case 'restored':
+        // The source brought a removed fixture back (since 2026-12-16). A list gets it again in its `fixture` frame; a
+        // fixture channel holds null, which deltas cannot merge into, so it asks for a fresh snapshot.
+        // One resync even when this frame also opened a seq gap.
+        if (state.kind === 'fixture' && !resyncSent) this.#send({ type: 'resync', channel });
         break;
       case 'delta':
         if (state.kind === 'fixtures') {

@@ -326,4 +326,26 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 | `client.exports.list()` | `GET /v2/exports` |
 | `client.exports.create(params)` | `POST /v2/exports` |
 | `client.exports.get(id)` | `GET /v2/exports/{id}` |
+| `client.premium.sports()` | `GET /v2/premium-odds/sports` |
+| `client.premium.competitions(params)` | `GET /v2/premium-odds/competitions` |
+| `client.premium.competition(id)` | `GET /v2/premium-odds/competitions/{id}` |
+| `client.premium.events(params)` | `GET /v2/premium-odds/events` |
+| `client.premium.liveEvents(params)` | `GET /v2/premium-odds/events/live` |
+| `client.premium.event(id)` | `GET /v2/premium-odds/events/{id}` |
+| `client.premium.eventMarkets(id, params)` | `GET /v2/premium-odds/events/{id}/markets` |
+| `client.premium.eventMarket(id, marketId)` | `GET /v2/premium-odds/events/{id}/markets/{marketId}` |
+| `client.premium.eventHistory(id, params)` | `GET /v2/premium-odds/events/{id}/history` |
+| `client.premium.eventResult(id)` | `GET /v2/premium-odds/events/{id}/result` |
+| `client.premium.fixtureMarkets(id)` | `GET /v2/premium-odds/fixtures/{id}/markets` |
+| `client.premium.marketTypes(params)` | `GET /v2/premium-odds/market-types` |
+| `client.premium.results(params)` | `GET /v2/premium-odds/results` |
+| `client.premium.outrights(params)` | `GET /v2/premium-odds/outrights` |
+| `client.premium.outright(id)` | `GET /v2/premium-odds/outrights/{id}` |
+| `client.premium.racingMeetings(params)` | `GET /v2/premium-odds/racing/meetings` |
+| `client.premium.racingMeeting(id)` | `GET /v2/premium-odds/racing/meetings/{id}` |
+| `client.premium.nextRaces(params)` | `GET /v2/premium-odds/racing/races/next` |
+| `client.premium.race(id)` | `GET /v2/premium-odds/racing/races/{id}` |
+| `client.premium.raceResult(id)` | `GET /v2/premium-odds/racing/races/{id}/result` |
+| `client.premium.raceResults(params)` | `GET /v2/premium-odds/racing/results` |
+| `client.premium.antepost(params)` | `GET /v2/premium-odds/racing/antepost` |
 <!-- methods:end -->

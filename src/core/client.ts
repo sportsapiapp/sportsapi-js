@@ -1,5 +1,6 @@
 import { ConnectionError, SportsAPIError, TimeoutError, errorFromResponse, type RateLimitInfo } from './errors.js';
 import { VERSION } from '../version.js';
+import type { RequestOptions } from './request-options.js';
 
 /** The `fetch` the client calls; defaults to the runtime's global `fetch`. */
 export type FetchFn = (input: string, init: RequestInit) => Promise<Response>;
@@ -38,13 +39,7 @@ export interface WebSocketLike {
 }
 export type WebSocketConstructor = new (url: string) => WebSocketLike;
 
-/** Per-call overrides, the last argument of every method. */
-export interface RequestOptions {
-  signal?: AbortSignal;
-  timeout?: number;
-  maxRetries?: number;
-  headers?: Record<string, string>;
-}
+export type { RequestOptions } from './request-options.js';
 
 /** Every successful answer: `{ data, meta }`. */
 export interface ApiResponse<D, M = Record<string, unknown>> {

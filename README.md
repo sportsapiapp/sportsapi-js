@@ -210,7 +210,7 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 | `client.tracking.spots(id, params)` | `GET /v2/fixtures/{id}/tracking/spots` |
 | `client.tracking.rally(id, params)` | `GET /v2/fixtures/{id}/tracking/rally` |
 | `client.tracking.events(id, params)` + `eventsPages` | `GET /v2/fixtures/{id}/tracking/events` |
-| `client.tracking.timeline(id)` | `GET /v2/fixtures/{id}/tracking/timeline` |
+| `client.tracking.timeline(id, params)` | `GET /v2/fixtures/{id}/tracking/timeline` |
 | `client.teams.get(id)` | `GET /v2/teams/{id}` |
 | `client.teams.fixtures(id, params)` + `fixturesPages` | `GET /v2/teams/{id}/fixtures` |
 | `client.teams.squad(id)` | `GET /v2/teams/{id}/squad` |

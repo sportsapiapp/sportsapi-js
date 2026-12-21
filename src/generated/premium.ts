@@ -60,7 +60,7 @@ export interface PremiumEventsParams {
   from?: string;
   /** Start time to (ISO 8601). */
   to?: string;
-  /** Only events changed since (ISO 8601). */
+  /** Only events changed since (ISO 8601); a fixture link change (`fixtureId`, `sidesSwapped`) counts. */
   updatedSince?: string;
   /** A name search (since 2026-12-21; e.g. arsenal): events whose home team, away team, event name or competition name contains it, ignoring case and accents. 2–100 characters after whitespace is collapsed; combinable with every other filter. */
   q?: string;

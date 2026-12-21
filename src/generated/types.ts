@@ -6936,12 +6936,14 @@ export interface PremiumEvent {
   score: PremiumScore | null;
   /** Null when the sport or phase has none. */
   clock: PremiumClock | null;
-  /** How many of its markets we serve (what GET /v2/premium-odds/events/{id}/markets lists). */
+  /** How many of its served markets are not closed (GET /v2/premium-odds/events/{id}/markets also lists the closed ones, with status closed). */
   marketCount: number;
   /** Pre-match only (since 2026-12-21): how much of this event’s market list we hold — `main` only the main lines, `full` the full market list. Null in play, after the end, or while not known yet. It describes the market list, never how fresh the prices are. */
   coverage: PremiumCoverage | null;
-  /** Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references name this event; null when none does yet. Set once: it goes from null to an id (an `eventState` frame says so) and does not change after. */
+  /** Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references name this event; null when none does yet. It goes from null to an id (an `eventState` frame says so); a boxing or MMA event linked by fighter names can be withdrawn (`eventUnlinked`, then null) or moved. */
   fixtureId: number | null;
+  /** Present and true when this event’s home is our fixture’s away side and its away our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`, `away`, scores and side-named selections the other way round to show them by our fixture. Absent (or false) otherwise; the event’s own names, scores and selections are never reordered. */
+  sidesSwapped?: boolean;
   /** Ids of this event that were joined into it. Not set on any event today. */
   mergedIds?: number[];
   /** The source’s own references, keyed by source. `source1` is our current odds source. Absent when it gives none, or when references are off. */
@@ -7008,12 +7010,14 @@ export interface PremiumLiveEvent {
   score: PremiumScore | null;
   /** Null when the sport or phase has none. */
   clock: PremiumClock | null;
-  /** How many of its markets we serve (what GET /v2/premium-odds/events/{id}/markets lists). */
+  /** How many of its served markets are not closed (GET /v2/premium-odds/events/{id}/markets also lists the closed ones, with status closed). */
   marketCount: number;
   /** Pre-match only (since 2026-12-21): how much of this event’s market list we hold — `main` only the main lines, `full` the full market list. Null in play, after the end, or while not known yet. It describes the market list, never how fresh the prices are. */
   coverage: PremiumCoverage | null;
-  /** Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references name this event; null when none does yet. Set once: it goes from null to an id (an `eventState` frame says so) and does not change after. */
+  /** Our fixture (an id of /v2/fixtures, another id space than the premium ids) whose odds references name this event; null when none does yet. It goes from null to an id (an `eventState` frame says so); a boxing or MMA event linked by fighter names can be withdrawn (`eventUnlinked`, then null) or moved. */
   fixtureId: number | null;
+  /** Present and true when this event’s home is our fixture’s away side and its away our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`, `away`, scores and side-named selections the other way round to show them by our fixture. Absent (or false) otherwise; the event’s own names, scores and selections are never reordered. */
+  sidesSwapped?: boolean;
   /** Ids of this event that were joined into it. Not set on any event today. */
   mergedIds?: number[];
   /** The source’s own references, keyed by source. `source1` is our current odds source. Absent when it gives none, or when references are off. */
@@ -7177,14 +7181,14 @@ export interface PremiumRunner {
   weight: string | null;
   /** Recent form as shown ("x4713"). */
   form: string | null;
-  /** Career runs and placings. */
+  /** Career runs and placings; null while the source gives none (not yet available). */
   record: {
     runs: number;
     wins: number;
     seconds: number;
     thirds: number;
   } | null;
-  /** Runs and placings at this course and distance. */
+  /** Runs and placings at this course and distance; null while the source gives none (not yet available). */
   courseDistanceRecord: {
     runs: number;
     wins: number;
@@ -7193,7 +7197,7 @@ export interface PremiumRunner {
   } | null;
   /** As shown ("Bay - Gelding"). */
   description: string | null;
-  /** Our CDN copy of the silks. */
+  /** Our CDN copy of the silks; null until we copy them (not yet available). */
   silkUrl: string | null;
   /** Runner, non-runner or withdrawn. */
   status: "runner" | "nonRunner" | "withdrawn";
@@ -7237,7 +7241,7 @@ export interface PremiumRace {
   raceClass: string | null;
   /** Scheduled, off (running), finished or abandoned. */
   status: "scheduled" | "off" | "finished" | "abandoned";
-  /** Each-way terms; null when none. */
+  /** Each-way terms as stated; null when none (win only) or when no fraction is stated. */
   eachWay: PremiumEachWay | null;
   /** The source’s written verdict, when it gives one. */
   preview: string | null;
@@ -7266,11 +7270,11 @@ export interface PremiumMeeting {
   name: string;
   /** The region or country as shown; null when none. */
   region: string | null;
-  /** The meeting’s local date as the source groups it. */
+  /** The UTC day of the meeting’s first race (the source gives no meeting dates yet: a meeting is the races of one course close in time). */
   date: string;
-  /** The going as shown ("Good"). */
+  /** The going as shown ("Good"); null while the source gives none (not yet available). */
   going: string | null;
-  /** The surface as shown ("Turf", "All Weather"). */
+  /** The surface as shown ("Turf", "All Weather"); null while the source gives none (not yet available). */
   surface: string | null;
   /** Its races, in order. */
   races: PremiumRaceRef[];
@@ -7429,8 +7433,10 @@ export interface WsPremiumEventState {
   clock?: PremiumClock | null;
   /** Scheduled start. */
   startsAt?: string | null;
-  /** Our fixture this event is now linked to. */
+  /** Our fixture this event is now linked to; null when a link is withdrawn (a boxing or MMA name link that no longer matches). A withdrawn or moved link is preceded by `eventUnlinked` naming the fixture it left. */
   fixtureId?: number | null;
+  /** With `fixtureId`: Present and true when this event’s home is our fixture’s away side and its away our home side (boxing and MMA events linked to our fixture by fighter names, since 2026-12-21): read `home`, `away`, scores and side-named selections the other way round to show them by our fixture. Absent (or false) otherwise; the event’s own names, scores and selections are never reordered. */
+  sidesSwapped?: boolean;
   /** How much of the event’s market list we hold now (since 2026-12-21; see the event’s `coverage`). */
   coverage?: PremiumCoverage | null;
 }
@@ -7474,6 +7480,22 @@ export interface WsPremiumEventStale {
   stale: boolean;
   /** While stale: in play, since when no fresh data has come for the event — the last change of it we received (or, when none since, the time we began watching it); pre-match, since when its prices have been past their expected refresh. Null when not stale. */
   staleSince: string | null;
+}
+
+/** premiumOdds:event:{id}, premiumOdds:live, premiumOdds:live:{sport} (since 2026-12-21): the event left our fixture `fixtureId`. A client holding premium odds by our fixture drops this event, its markets and its prices from that fixture: they were never that bout’s. An `eventState` with the event’s new `fixtureId` (null when none) follows at once. The event itself stays: its channel, its markets and `GET /v2/premium-odds/events/{id}` go on as before. */
+export interface WsPremiumEventUnlinked {
+  type: "eventUnlinked";
+  channel: string;
+  /** Previous seq + 1 on this channel. */
+  seq: number;
+  /** Server time, Unix milliseconds. */
+  ts: number;
+  /** Our premium odds event id. */
+  eventId: number;
+  /** Our fixture the event no longer belongs to. */
+  fixtureId: number;
+  /** Its boxing or MMA name link no longer matches (`unlinked`), or the event now belongs to another fixture (`moved`). */
+  reason: "unlinked" | "moved";
 }
 
 export interface Error {
@@ -7526,4 +7548,5 @@ export type WsFrame =
   | WsPremiumEventState
   | WsPremiumEventAdded
   | WsPremiumEventRemoved
-  | WsPremiumEventStale;
+  | WsPremiumEventStale
+  | WsPremiumEventUnlinked;

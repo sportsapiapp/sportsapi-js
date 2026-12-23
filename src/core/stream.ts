@@ -216,7 +216,7 @@ export class Stream implements AsyncIterable<WsFrame> {
   }
 
   /**
-   * The scout scores of a `scoutScores` or `scoutScore:{id}` channel (Enterprise; since 2026-12-16): the fastest available
+   * The scout scores of a `scoutScores` or `scoutScore:{id}` channel (Business and Enterprise; since 2026-12-16): the fastest available
    * score from the live scout feed; may rarely be corrected (about 0.3 % of points); the canonical score fields remain
    * authoritative. One entry per in-play fixture that has one, replaced by each `scoutScore` frame.
    */

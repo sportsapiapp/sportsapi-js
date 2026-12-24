@@ -252,6 +252,63 @@ describe('stream', () => {
     stream.close();
   });
 
+  it('after a skipped frame and a cut before the snapshot, resumes from before the gap: nothing is lost (2026-12-24)', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['fixture:7']);
+    const seen: number[] = [];
+    stream.on('delta', (f) => seen.push(f.seq));
+    await until(() => received[0]?.length === 1);
+    send(0, { type: 'snapshot', channel: 'fixture:7', seq: 10, ts: 1, data: fixture(7) });
+    // 11 (the away goal) never arrives; the connection dies before the resync is answered.
+    send(0, { type: 'delta', channel: 'fixture:7', seq: 12, ts: 1, id: 7, sport: 'football', changes: { homeScore: { current: 1 } } });
+    send(0, { type: 'delta', channel: 'fixture:7', seq: 13, ts: 1, id: 7, sport: 'football', changes: { homeScore: { current: 2 } } });
+    await until(() => seen.length === 2 && received[0]!.length >= 2);
+    expect(received[0]!.slice(1)).toEqual([{ type: 'resync', channel: 'fixture:7' }]);
+    sockets[0]!.close(1012, 'server restarting');
+    await until(() => received[1]?.length === 1);
+    expect(received[1]![0]).toEqual({ type: 'subscribe', channel: 'fixture:7', lastSeq: 10 });
+    send(1, { type: 'delta', channel: 'fixture:7', seq: 11, ts: 1, id: 7, sport: 'football', changes: { awayScore: { current: 1 } } });
+    send(1, { type: 'delta', channel: 'fixture:7', seq: 12, ts: 1, id: 7, sport: 'football', changes: { homeScore: { current: 1 } } });
+    send(1, { type: 'delta', channel: 'fixture:7', seq: 13, ts: 1, id: 7, sport: 'football', changes: { homeScore: { current: 2 } } });
+    send(1, { type: 'subscribed', channel: 'fixture:7', seq: 13, ts: 1, replayed: 3 });
+    await until(() => seen.length === 5);
+    expect(stream.fixture('fixture:7')).toMatchObject({ homeScore: { current: 2 }, awayScore: { current: 1 } });
+    expect(received[1]).toHaveLength(1); // the replay is no gap
+    stream.close();
+  });
+
+  it('a restored fixture cut off before its snapshot is asked for again after the reconnect (2026-12-24)', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['fixture:2']);
+    await until(() => received[0]?.length === 1);
+    send(0, { type: 'snapshot', channel: 'fixture:2', seq: 5, ts: 1, data: null });
+    send(0, { type: 'restored', channel: 'fixture:2', seq: 6, ts: 1, id: 2, sport: 'football' });
+    await until(() => received[0]!.length === 2);
+    sockets[0]!.close(1012, 'server restarting');
+    await until(() => received[1]?.length === 1);
+    expect(received[1]![0]).toEqual({ type: 'subscribe', channel: 'fixture:2', lastSeq: 5 });
+    stream.close();
+  });
+
+  it('asks again when a resync stays unanswered, and holds a tracking channel still until its snapshot (2026-12-24)', async () => {
+    const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['tracking:7']);
+    await until(() => received[0]?.length === 1);
+    const ball = (seq: number) => ({ type: 'ball', channel: 'tracking:7', seq, ts: 1, id: 7, sport: 'tennis', frame: { at: `t${seq}`, x: seq, y: 0 } });
+    send(0, { type: 'snapshot', channel: 'tracking:7', seq: 1, ts: 1, data: { fixtureId: 7, tracking: null, ball: [], events: [] } });
+    send(0, ball(3));
+    await until(() => received[0]!.length === 2);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now + 11_000);
+    send(0, ball(4));
+    await new Promise((r) => setTimeout(r, 100));
+    clock.mockRestore();
+    expect(received[0]!.slice(1)).toEqual([{ type: 'resync', channel: 'tracking:7' }, { type: 'resync', channel: 'tracking:7' }]);
+    expect(stream.tracking('tracking:7')!.ball).toEqual([]);
+    send(0, { type: 'snapshot', channel: 'tracking:7', seq: 4, ts: 1, data: { fixtureId: 7, tracking: null, ball: [{ at: 't2', x: 2, y: 0 }, { at: 't3', x: 3, y: 0 }, { at: 't4', x: 4, y: 0 }], events: [] } });
+    send(0, ball(5));
+    await until(() => stream.seqs.get('tracking:7') === 5);
+    expect(stream.tracking('tracking:7')!.ball.map((b) => b.x)).toEqual([2, 3, 4, 5]);
+    stream.close();
+  });
+
   it('hands a games frame (esports, 2026-12-12) to on(games), counts its seq and leaves the held fixture as it is', async () => {
     const stream = new SportsAPI({ apiKey: 'k', fetch: ticketFetch() }).stream(['fixture:7']);
     const games: unknown[] = [];

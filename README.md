@@ -129,6 +129,11 @@ key in `timeline`, `mergeTracking`). It ends with an
 error (`stream.done` rejects) when the key is revoked, the Free trial is over, the plan changes or has
 no WebSocket, or the server speaks a newer protocol than this SDK (`protocol_mismatch`: update it).
 
+A resync brings the channel's state up to date, not the skipped frames themselves. When a `snapshot`
+comes that no subscribe asked for, read the match's events and statistics over REST again.
+
+After a skipped frame and a lost connection, frames you already received can arrive again, in order. If you count or sum frames, remember the `channel` + `seq` pairs you handled. Do not drop every frame with a `seq` below your highest: the missed frame is one of them.
+
 A connection can die without a close (a laptop's sleep, a switch to another Wi-Fi): the stream drops one that
 brought nothing — not even the server's `ping` — for 2.5 heartbeats, and in a browser any connection when the
 page comes back `online`, then connects again at once. `stream.reconnect()` does the same on demand. After such a

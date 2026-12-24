@@ -28,6 +28,15 @@ export function socketSilent(lastFrameAt: number, now: number, heartbeatMs: numb
   return now - lastFrameAt > heartbeatMs * SILENT_HEARTBEATS;
 }
 
+/** An unanswered `resync` is sent again with the channel's next frame after this long. */
+const RESYNC_RETRY_MS = 10_000;
+
+/** A channel whose state misses something until its next full state: `resume` is the last seq before that. */
+interface Gap {
+  resume: number | undefined;
+  askedAt: number;
+}
+
 /** What the stream needs of a browser's `window` / `document` (absent on servers). */
 interface WakeTarget {
   addEventListener(type: string, fn: () => void): void;
@@ -97,6 +106,7 @@ export class Stream implements AsyncIterable<WsFrame> {
   readonly #options: StreamOptions;
   readonly #channels = new Set<string>();
   readonly #seq = new Map<string, number>();
+  readonly #gaps = new Map<string, Gap>();
   readonly #state = new Map<string, ChannelState>();
   readonly #listeners = new Map<string, Set<Listener<never>>>();
   readonly #queue: WsFrame[] = [];
@@ -177,6 +187,7 @@ export class Stream implements AsyncIterable<WsFrame> {
   unsubscribe(channel: string): void {
     if (!this.#channels.delete(channel)) return;
     this.#seq.delete(channel);
+    this.#gaps.delete(channel);
     this.#state.delete(channel);
     if (this.#open) this.#send({ type: 'unsubscribe', channel });
   }
@@ -416,7 +427,7 @@ export class Stream implements AsyncIterable<WsFrame> {
       this.#armWatchdog();
       this.#emit('open', { protocol: frame.protocol, heartbeatMs: frame.heartbeatMs, maxChannels: frame.maxChannels, replay: frame.replay });
       for (const channel of this.#channels) {
-        const lastSeq = this.#seq.get(channel);
+        const lastSeq = this.#rewind(channel);
         this.#send(lastSeq === undefined ? { type: 'subscribe', channel } : { type: 'subscribe', channel, lastSeq });
       }
       if (this.#welcomed) {
@@ -441,18 +452,39 @@ export class Stream implements AsyncIterable<WsFrame> {
     }
   }
 
+  /** The seq a new connection resumes `channel` from: the last one held, or the last before a gap no full state has
+   * closed yet, so that the replay brings the missed frames too. */
+  #rewind(channel: string): number | undefined {
+    const gap = this.#gaps.get(channel);
+    if (gap) {
+      this.#gaps.delete(channel);
+      if (gap.resume === undefined) this.#seq.delete(channel);
+      else this.#seq.set(channel, gap.resume);
+    }
+    return this.#seq.get(channel);
+  }
+
+  /** Ask for the channel's full state; one request at a time, again when it stays unanswered. */
+  #needState(channel: string, last: number | undefined): void {
+    const gap = this.#gaps.get(channel);
+    const now = Date.now();
+    if (gap && now - gap.askedAt < RESYNC_RETRY_MS) return;
+    this.#gaps.set(channel, { resume: gap ? gap.resume : last, askedAt: now });
+    this.#send({ type: 'resync', channel });
+  }
+
   /** Seq bookkeeping and the channel's state. */
   #apply(frame: WsFrame): void {
     const channel = 'channel' in frame && typeof frame.channel === 'string' ? frame.channel : undefined;
     if (channel === undefined || !this.#channels.has(channel)) return;
-    let resyncSent = false;
+    if (/snapshot$/i.test(frame.type)) this.#gaps.delete(channel);
     if ('seq' in frame && typeof frame.seq === 'number') {
       const last = this.#seq.get(channel);
       const fresh = frame.type === 'snapshot' || frame.type === 'subscribed';
-      if (!fresh && last !== undefined && frame.seq !== last + 1) {
-        this.#send({ type: 'resync', channel });
-        resyncSent = true;
-      }
+      // The source brought a removed fixture back (since 2026-12-16). A list gets it again in its `fixture` frame; a
+      // fixture channel holds null, which deltas cannot merge into, so it needs its full state.
+      const restored = frame.type === 'restored' && channel.startsWith('fixture:');
+      if (!fresh && (restored || this.#gaps.has(channel) || (last !== undefined && frame.seq !== last + 1))) this.#needState(channel, last);
       this.#seq.set(channel, frame.seq);
     }
     const state = this.#state.get(channel);
@@ -478,12 +510,6 @@ export class Stream implements AsyncIterable<WsFrame> {
         // The source deleted the fixture (since 2026-12-14): it leaves the set; a fixture channel holds nothing.
         if (state.kind === 'fixtures') state.fixtures.delete(frame.id);
         else if (state.kind === 'fixture') state.fixture = null;
-        break;
-      case 'restored':
-        // The source brought a removed fixture back (since 2026-12-16). A list gets it again in its `fixture` frame; a
-        // fixture channel holds null, which deltas cannot merge into, so it asks for a fresh snapshot.
-        // One resync even when this frame also opened a seq gap.
-        if (state.kind === 'fixture' && !resyncSent) this.#send({ type: 'resync', channel });
         break;
       case 'delta':
         if (state.kind === 'fixtures') {
@@ -514,7 +540,8 @@ export class Stream implements AsyncIterable<WsFrame> {
       case 'trackingStatus':
       case 'scoutSpots':
       case 'rallyEvent':
-        if (state.kind === 'tracking' && state.tracking) state.tracking = mergeTracking(state.tracking, frame);
+        // Its lists are in arrival order: after a gap they wait for the full state (or the replay).
+        if (state.kind === 'tracking' && state.tracking && !this.#gaps.has(channel)) state.tracking = mergeTracking(state.tracking, frame);
         break;
       case 'scoutSnapshot':
         // The scout channels' state (no seq: the `subscribed` frame just before it gave it).

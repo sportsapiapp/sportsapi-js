@@ -24,13 +24,19 @@ Get an API key at [sportsapi.app](https://sportsapi.app); the full API reference
 ```ts
 import { SportsAPI, NotFoundError } from '@sportsapiapp/sportsapi';
 
-const client = new SportsAPI({ apiKey: process.env.SPORTSAPI_API_KEY });
+const client = new SportsAPI(); // reads SPORTSAPI_API_KEY, or new SportsAPI({ apiKey })
 
 const { data: live } = await client.livescores.list({ sport: 'football' });
-// The Premier League (SportsAPI ids: find yours with client.search.query({ q: 'Premier League' }))
+console.log(live.length, 'live');
+
+// The Premier League (find ids with client.search.query({ q: 'Premier League' })):
+// its newest season, the table and the latest match
 const { data: seasons } = await client.leagues.seasons(195828);
-const { data: table } = await client.leagues.standings(195828, { season: seasons[0]!.id });
-const { data: lineups } = await client.fixtures.lineups(201331);
+const season = seasons[0].id;
+const { data: table } = await client.leagues.standings(195828, { season });
+const { data: recent } = await client.leagues.fixtures(195828, { season, type: 'recent' });
+const { data: lineups } = await client.fixtures.lineups(recent[0].id);
+console.log(table.length, 'teams', lineups.confirmed);
 
 try {
   await client.fixtures.get(999_999_999);
@@ -100,6 +106,9 @@ A list that pages by cursor (`fixtures.list`, `fixtures.summary`) is followed th
 `meta.nextCursor` by the same iterator, so a day that changes while you read it repeats or skips
 nothing.
 
+The iterator stops when `meta.hasNextPage` is false. If the last page has `meta.truncated`, the list may go
+on past the last page the API serves, and `meta.hint` says how to reach the rest.
+
 ## WebSocket (Business and Enterprise plans)
 
 ```ts
@@ -120,7 +129,8 @@ stream.close();
 
 The stream mints a single-use ticket (your key never goes into a WebSocket URL), subscribes,
 asks for a resync when a frame is lost, reconnects with a fresh ticket and replays what it missed
-(`lastSeq`), and keeps every channel's merged state: `fixtures(channel)` for `livescores` /
+(`lastSeq`). A resync makes the state right again; the lost frames themselves do not come. The
+stream keeps every channel's merged state: `fixtures(channel)` for `livescores` /
 `sport:` / `league:` / `team:` and `fixture(channel)` for `fixture:{id}` (deltas merged with
 `mergePatch`), `race(channel)` for `race:{id}`, `odds(channel)` for `odds:{id}` (merged by
 market key, `mergeOdds`) and `tracking(channel)` for `tracking:{id}` (the snapshot plus every
@@ -161,6 +171,7 @@ live.on('timelineEvent', (f) => f.op === 'upsert' && console.log(f.event?.type, 
 |---|---|
 | `client.sports.list()` | `GET /v2/sports` |
 | `client.sports.coverage()` | `GET /v2/coverage` |
+| `client.key.get()` | `GET /v2/key` |
 | `client.livescores.list(params)` | `GET /v2/livescores` |
 | `client.livescores.wire(params)` | `GET /v2/livescores/wire` |
 | `client.fixtures.list(params)` + `listPages` | `GET /v2/fixtures` |

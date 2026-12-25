@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SportsAPI } from '../src/index.js';
 
-// Opt-in production smoke test: SPORTSAPI_API_KEY=sk_live_… pnpm vitest run test/live.test.ts
+// Opt-in production smoke test: TESTS_MAY_REACH_HOSTS=api.sportsapi.app SPORTSAPI_API_KEY=sk_live_… pnpm vitest run test/live.test.ts
 // (SPORTSAPI_BASE_URL points it elsewhere). Never commit a key.
 const key = process.env.SPORTSAPI_API_KEY;
 
